@@ -14,11 +14,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 
-// Define form state with validation
 interface FormState {
   firstName: string;
   lastName: string;
@@ -41,7 +39,7 @@ const initialFormState: FormState = {
   firstName: '',
   lastName: '',
   email: '',
-  dob: new Date(new Date().setFullYear(new Date().getFullYear() - 18)), // Default to 18 years ago
+  dob: new Date(new Date().setFullYear(new Date().getFullYear() - 18)),
   password: '',
   confirmPassword: '',
 };
@@ -58,7 +56,6 @@ export default function SignUpLoginScreen() {
   const [secureConfirmPassword, setSecureConfirmPassword] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  // Validation functions (Kept minimal for clarity)
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
@@ -68,7 +65,6 @@ export default function SignUpLoginScreen() {
     if (password.length < 6) {
       return { isValid: false, message: 'Password must be at least 6 characters' };
     }
-    // Removed complex password requirements for simplicity, but kept length check
     return { isValid: true, message: '' };
   };
 
@@ -121,11 +117,9 @@ export default function SignUpLoginScreen() {
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
     
-    // Validation rules for both Login and Signup
     newErrors.email = validateField('email', form.email);
     newErrors.password = validateField('password', form.password);
 
-    // Additional validation rules for Signup
     if (activeTab === 'signup') {
       newErrors.firstName = validateField('firstName', form.firstName);
       newErrors.lastName = validateField('lastName', form.lastName);
@@ -197,7 +191,6 @@ export default function SignUpLoginScreen() {
             last_name: form.lastName.trim(),
             dob: form.dob.toISOString().split('T')[0],
           },
-          // Replace with your actual app scheme
           emailRedirectTo: 'your-app-scheme://auth/callback', 
         },
       });
@@ -211,7 +204,6 @@ export default function SignUpLoginScreen() {
           {
             text: 'OK',
             onPress: () => {
-              // Preserve email for login tab
               setForm(prev => ({ ...initialFormState, email: prev.email, password: '', confirmPassword: '' })); 
               setErrors(initialErrors);
               handleTabChange('login');
@@ -233,7 +225,6 @@ export default function SignUpLoginScreen() {
   const handleLogin = async () => {
     if (loading) return;
     
-    // Only validate email and password for login
     const loginErrors: FormErrors = {};
     loginErrors.email = validateField('email', form.email);
     loginErrors.password = validateField('password', form.password);
@@ -255,7 +246,6 @@ export default function SignUpLoginScreen() {
     setLoading(true);
 
     try {
-      // 🚨 Critical Change: Pass the trimmed email to prevent login errors due to leading/trailing spaces
       const { data, error } = await supabase.auth.signInWithPassword({
         email: form.email.trim(), 
         password: form.password,
@@ -263,11 +253,7 @@ export default function SignUpLoginScreen() {
 
       if (error) throw error;
 
-      // The check below is generally redundant if Supabase is configured correctly, 
-      // but retained for clarity in case of external checks.
       if (data.user && !data.user.email_confirmed_at) {
-         // This block might be executed if Supabase configuration allows login but requires verification
-         // It's safer to rely on the error handling below.
       }
 
       Alert.alert('Login Successful', 'Welcome back!');
@@ -278,11 +264,9 @@ export default function SignUpLoginScreen() {
       
       let errorMessage = error.message;
 
-      // Improved Error Handling based on common Supabase issues:
       if (error.message.toLowerCase().includes('invalid login credentials')) {
         errorMessage = 'Invalid email or password. Please check your credentials.';
       } else if (error.message.toLowerCase().includes('email not confirmed') || error.message.toLowerCase().includes('not verified')) {
-        // 🔑 The fix for "Login is not working" often lies here.
         Alert.alert(
           'Email Not Verified',
           'Please verify your email before logging in. Check your inbox for the verification link.',
@@ -297,13 +281,11 @@ export default function SignUpLoginScreen() {
             }
           ]
         );
-        // Do not display generic error, handle verification dialog
         return; 
       }
 
       Alert.alert('Login Failed', errorMessage);
       
-      // Clear only password on failure for better UX
       setForm(prev => ({ ...prev, password: '' })); 
     } finally {
       setLoading(false);
@@ -352,7 +334,6 @@ export default function SignUpLoginScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* --- SIGN UP FORM --- */}
             {activeTab === 'signup' && (
               <>
                 <View style={styles.row}>
@@ -478,7 +459,6 @@ export default function SignUpLoginScreen() {
               </>
             )}
 
-            {/* --- LOGIN FORM --- */}
             {activeTab === 'login' && (
               <>
                 <View style={styles.inputContainer}>

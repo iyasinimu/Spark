@@ -80,6 +80,7 @@ export default function EnterPinScreen() {
           pin: trimmed,                   // numeric pin for reference
           questionSetId: session.question_set_id,
           studentName: name,
+          studentRoll: roll
         },
       });
     } catch (err) {

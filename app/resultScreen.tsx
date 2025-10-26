@@ -29,7 +29,7 @@ interface Results {
 }
 
 export default function ResultScreen() {
-    const { questions: questionsJson, userAnswers: userAnswersJson, results: resultsJson, totalQuestions: totalQuestionsString, studentName, pin } =
+    const { questions: questionsJson, userAnswers: userAnswersJson, results: resultsJson, totalQuestions: totalQuestionsString, studentName, pin, studentRoll } =
         useLocalSearchParams<{
             questions: string;
             userAnswers: string;
@@ -37,6 +37,7 @@ export default function ResultScreen() {
             totalQuestions: string;
             studentName?: string;
             pin?: string;
+            studentRoll?: string;
         }>();
 
     const questions: Question[] = questionsJson ? JSON.parse(questionsJson) : [];
@@ -70,6 +71,7 @@ export default function ResultScreen() {
                         completed: true,
                         submitted_at: new Date().toISOString(),
                         pin: pin ? Number(pin) : null,
+                        roll_no: studentRoll
                     },
                 ]);
 
@@ -77,7 +79,7 @@ export default function ResultScreen() {
                     console.error('Error uploading exam session:', error.message);
                     Alert.alert('Upload Failed', 'Could not upload your exam result.');
                 } else {
-                    console.log('✅ Exam session uploaded successfully');
+                    console.log('Exam session uploaded successfully');
                 }
             } catch (err) {
                 console.error('Unexpected error:', err);
@@ -86,8 +88,6 @@ export default function ResultScreen() {
 
         uploadExamSession();
     }, [results]);
-
-    // ---- UI Below ---- //
 
     const getCorrectAnswer = (question: Question): string | undefined => {
         if (question.correct_index >= 0 && question.correct_index < question.options.length) {
@@ -123,10 +123,6 @@ export default function ResultScreen() {
 
     const percentageScore = totalPossibleMarks > 0 ? (results.finalScore / totalPossibleMarks) * 100 : 0;
     const scoreText = `${results.finalScore}/${totalPossibleMarks}`;
-    // const performanceText =
-    //     percentageScore >= 80 ? 'Excellent!' :
-    //     percentageScore >= 60 ? 'Good Job!' :
-    //     percentageScore >= 40 ? 'Keep Practicing' : 'Needs Improvement';
 
     return (
         <View style={styles.container}>
@@ -140,7 +136,6 @@ export default function ResultScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.resultsContainer}>
-                {/* Score Summary Card */}
                 <View style={styles.resultsCard}>
                     <Text style={styles.resultsTitle}>Performance Summary</Text>
 
@@ -148,7 +143,6 @@ export default function ResultScreen() {
                         <Text style={styles.scoreText}>
                             {percentageScore.toFixed(1)}%
                         </Text>
-                        {/* <Text style={styles.scoreLabel}>{performanceText}</Text> */}
                     </View>
 
                     <View style={styles.statsContainer}>

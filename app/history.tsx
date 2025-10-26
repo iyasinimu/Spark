@@ -16,6 +16,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#A8FBD3',
     padding: 16,
+    paddingTop: 40,
   },
   centerContent: {
     justifyContent: 'center',
@@ -87,19 +88,15 @@ export default function HistoryPage() {
     try {
       if (isRefreshing) setRefreshing(true);
       else setLoading(true);
-
-      // ✅ Get currently logged-in user
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) {
         Alert.alert('Error', 'You must be logged in to view your history.');
         return;
       }
-
-      // ✅ Fetch only sessions created by this user
       const { data: sessions, error: sessionError } = await supabase
         .from('live_sessions')
         .select('code, start_time, question_set_id')
-        .eq('user_id', user.id) // 🔥 only show sessions by this user
+        .eq('user_id', user.id)
         .order('start_time', { ascending: false })
         .limit(50);
 
@@ -110,14 +107,12 @@ export default function HistoryPage() {
         return;
       }
 
-      // ✅ Collect unique question_set_ids
       const questionSetIds = [
         ...new Set(sessions.map((s) => s.question_set_id).filter(Boolean)),
       ];
 
       let questionSetMap: Record<number, { subject: string; topic: string }> = {};
       if (questionSetIds.length > 0) {
-        // ✅ Fetch only question sets created by this same user
         const { data: questionSets, error: qsError } = await supabase
           .from('question_sets')
           .select('id, subject, topic, user_id')
@@ -131,7 +126,6 @@ export default function HistoryPage() {
         });
       }
 
-      // ✅ Merge session data with question set info
       const mergedData = sessions.map((session) => ({
         code: session.code,
         start_time: session.start_time,

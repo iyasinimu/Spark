@@ -14,7 +14,6 @@ import {
 import { RadioButton } from 'react-native-paper';
 import { supabase } from '../lib/supabase';
 
-// UPDATED: Added image_uri_temp to hold a locally selected image before upload
 type Question = {
     id: string;
     question: string;
@@ -23,9 +22,9 @@ type Question = {
     marks: number | null;
     neg_marks: number | null;
     image_url: string | null;
-    image_uri_temp?: string | null; // For newly selected local image
-    marks_str?: string;      // string input while typing
-    neg_marks_str?: string;  // string input while typing
+    image_uri_temp?: string | null;
+    marks_str?: string;
+    neg_marks_str?: string;
 };
 
 export default function EditQuestion() {
@@ -45,7 +44,6 @@ export default function EditQuestion() {
             Alert.alert('Error fetching questions');
             console.log('Fetch error:', error);
         } else if (data) {
-            // Initialize with an empty temporary image field and string mark fields
             const questionsWithTemp = data.map(q => ({
                 ...q,
                 image_uri_temp: null,
@@ -75,10 +73,7 @@ export default function EditQuestion() {
 
         if (!result.canceled && result.assets && result.assets.length > 0) {
             const newQuestions = [...questions];
-            // Store the local URI in a temporary field
             newQuestions[index].image_uri_temp = result.assets[0].uri;
-            // Clear existing image_url if a new image is selected to ensure the new one is uploaded
-            // newQuestions[index].image_url = null; // Optional: Keep existing URL until save is successful
             setQuestions(newQuestions);
         }
     };
@@ -101,12 +96,8 @@ export default function EditQuestion() {
 
     const uploadImage = async (uri: string) => {
         const fileName = uri.split('/').pop()!;
-        // The CreateQuestion component uses fetch and ArrayBuffer, which is generally more robust
-        // than FileSystem.readAsStringAsync and base64-arraybuffer's decode.
-        // For consistency with the CreateQuestion component, let's use the fetch approach.
 
         const originalName = uri.split('/').pop() || `image_${Date.now()}.jpg`;
-        // Create a unique path for Supabase storage
         const filePath = `questions/${Date.now()}_${originalName}`;
 
         const response = await fetch(uri);
@@ -146,14 +137,12 @@ export default function EditQuestion() {
         try {
             let imageUrl = q.image_url;
 
-            // Check if there is a newly selected image to upload
             if (q.image_uri_temp) {
                 imageUrl = await uploadImage(q.image_uri_temp);
             }
 
-            // convert typed strings to numbers (allow comma as decimal separator)
             const parseNum = (s?: string | null, fallback?: number | null) => {
-                if (!s) return fallback ?? null; // Check for null or undefined
+                if (!s) return fallback ?? null;
                 const trimmed = s.trim();
                 if (trimmed === '') return null;
                 const normalized = trimmed.replace(',', '.');
@@ -165,7 +154,6 @@ export default function EditQuestion() {
             const negMarksVal = parseNum(q.neg_marks_str, q.neg_marks);
 
             if (q.id.startsWith('temp-')) {
-                // INSERT new question
                 const { data, error } = await supabase
                     .from('questions')
                     .insert({
@@ -183,17 +171,15 @@ export default function EditQuestion() {
                 if (error) throw error;
 
                 const updated = [...questions];
-                // Update the temporary question with the new DB ID and public URL
                 updated[index] = {
                     ...data,
-                    image_uri_temp: null, // Clear the temporary URI
+                    image_uri_temp: null,
                     marks_str: data.marks != null ? String(data.marks) : '',
                     neg_marks_str: data.neg_marks != null ? String(data.neg_marks) : '',
                 };
                 setQuestions(updated);
                 Alert.alert('Success', 'Question added successfully!');
             } else {
-                // UPDATE existing question
                 const { error } = await supabase
                     .from('questions')
                     .update({
@@ -208,7 +194,6 @@ export default function EditQuestion() {
 
                 if (error) throw error;
 
-                // Update state after successful update
                 const updated = [...questions];
                 updated[index].image_url = imageUrl;
                 updated[index].image_uri_temp = null;
@@ -278,7 +263,6 @@ export default function EditQuestion() {
                         <Text style={styles.uploadText}>+ Upload/Change Image</Text>
                     </TouchableOpacity>
 
-                    {/* Display the temporary local image or the existing remote one */}
                     {(q.image_uri_temp || q.image_url) && (
                         <Image source={{ uri: q.image_uri_temp || q.image_url! }} style={styles.preview} />
                     )}
@@ -341,11 +325,9 @@ export default function EditQuestion() {
 
                     <View style={styles.buttonRow}>
                         <TouchableOpacity style={styles.deleteBtn} onPress={() => deleteQuestion(idx)}>
-                            {/* Simplified button content to match CreateQuestion style */}
                             <Text style={styles.buttonText}>Delete</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.saveBtn} onPress={() => saveQuestion(idx)}>
-                            {/* Simplified button content to match CreateQuestion style */}
                             <Text style={styles.buttonText}>{q.id.startsWith('temp-') ? 'Save' : 'Update'}</Text>
                         </TouchableOpacity>
                     </View>
@@ -387,7 +369,7 @@ const styles = StyleSheet.create({
         fontSize: 18,
         fontWeight: 'bold',
         marginBottom: 10,
-        color: 'black', // Assuming card is white on red background, but setting explicit black for clarity
+        color: 'black',
     },
     input: {
         backgroundColor: '#DDF4E7',
@@ -415,7 +397,7 @@ const styles = StyleSheet.create({
     label: {
         fontWeight: 'bold',
         marginBottom: 5,
-        color: 'white', // Adjusting label color for red background
+        color: 'white',
     },
     optionRow: {
         flexDirection: 'row',
@@ -437,7 +419,7 @@ const styles = StyleSheet.create({
     markContainer: {
         flex: 1,
         marginHorizontal: 5,
-        color: 'white', // Adjusting mark container text color
+        color: 'white',
     },
     marksInput: {
         backgroundColor: 'white',

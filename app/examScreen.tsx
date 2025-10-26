@@ -21,22 +21,22 @@ interface Question {
   question: string;
   options: string[];
   correct_index: number;
-  marks: number; // Positive Marks
-  neg_marks: number; // Negative Marks
+  marks: number;
+  neg_marks: number;
   image_url: string | null;
   question_set_id: string;
 }
 
 interface Answers {
-  [questionId: string]: string;
+ [questionId: string]: string;
 }
 
 interface Results {
   correct: number;
   wrong: number;
   unanswered: number;
-  totalPositiveMarks: number; // Total earned positive marks
-  totalNegativeMarks: number; // Total deducted negative marks
+  totalPositiveMarks: number;
+  totalNegativeMarks: number;
   finalScore: number;
 }
 
@@ -44,7 +44,7 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const statusBarHeight = Constants.statusBarHeight;
 
 export default function ExamScreen() {
-  const { pin, studentName } = useLocalSearchParams<{ pin: string; studentName?: string }>();
+  const { pin, studentName, studentRoll } = useLocalSearchParams<{ pin: string; studentName?: string; studentRoll?: string }>();
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +60,6 @@ export default function ExamScreen() {
     Fruktur: require('../assets/fonts/Fruktur.ttf'),
   });
 
-  // Fetch session using numeric pin
   useEffect(() => {
     if (!pin) {
       Alert.alert('Error', 'Missing pin.');
@@ -81,30 +80,48 @@ export default function ExamScreen() {
           return;
         }
 
-        setQuestionSetId(data.question_set_id);
+       if (studentRoll) {
+         const { error: rollErr, count } = await supabase
+           .from('exam_sessions')           
+           .select('id', { count: 'exact', head: true })
+           .eq('pin', Number(pin))
+           .eq('roll_no', studentRoll);
 
-        // Set timer from duration_minutes
-        const durationSeconds = (data.duration_minutes ?? 30) * 60;
-        if (data.start_time) {
-          const startTime = new Date(data.start_time).getTime();
-          const currentTime = new Date().getTime();
-          const elapsed = Math.max(0, Math.floor((currentTime - startTime) / 1000));
-          setTimeLeft(Math.max(0, durationSeconds - elapsed));
-        } else {
-          setTimeLeft(durationSeconds);
-        }
+         if (rollErr) {
+           console.error('Failed to check roll_no usage:', rollErr.message ?? rollErr);
+         } else if ((count ?? 0) > 1) {
+           Alert.alert('Duplicate Roll Number', 'This roll number has already been used for this exam. You will be returned to the student screen.', [
+             {
+               text: 'OK',
+               onPress: () => router.replace({ pathname: '/student' }),
+             },
+           ]);
+           return;
+         }
+       }
 
-        setTimerReady(true);
-      } catch (error: any) {
-        console.error('Failed to fetch session details:', error.message);
-        Alert.alert('Error', `Could not fetch session: ${error.message}`);
-      }
-    };
+         setQuestionSetId(data.question_set_id);
+ 
+         const durationSeconds = (data.duration_minutes ?? 30) * 60;
+         if (data.start_time) {
+           const startTime = new Date(data.start_time).getTime();
+           const currentTime = new Date().getTime();
+           const elapsed = Math.max(0, Math.floor((currentTime - startTime) / 1000));
+           setTimeLeft(Math.max(0, durationSeconds - elapsed));
+         } else {
+           setTimeLeft(durationSeconds);
+         }
+ 
+         setTimerReady(true);
+       } catch (error: any) {
+         console.error('Failed to fetch session details:', error.message);
+         Alert.alert('Error', `Could not fetch session: ${error.message}`);
+       }
+     };
+ 
+     fetchSession();
+   }, [pin]);
 
-    fetchSession();
-  }, [pin]);
-
-  // Countdown Timer
   useEffect(() => {
     if (!timerReady || timeLeft === null || timeLeft <= 0) return;
     const timer = setTimeout(() => setTimeLeft((prev) => (prev ? prev - 1 : prev)), 1000);
@@ -150,7 +167,6 @@ export default function ExamScreen() {
     fetchQuestions();
   }, [questionSetId]);
 
-  // Fetch Question Set Metadata
   useEffect(() => {
     if (!questionSetId) return;
     const fetchMeta = async () => {
@@ -186,11 +202,10 @@ export default function ExamScreen() {
 
   const getCorrectAnswer = (q: Question) => q.options[q.correct_index] ?? '';
 
-  // *** UPDATED FUNCTION FOR ACCURATE MARKING ***
   const calculateResults = (): Results => {
     let correct = 0, wrong = 0, unanswered = 0;
-    let totalPositiveMarks = 0; // Total marks earned
-    let totalNegativeMarks = 0; // Total marks deducted
+    let totalPositiveMarks = 0;
+    let totalNegativeMarks = 0; 
 
     questions.forEach((q) => {
       const ans = userAnswers[q.id];
@@ -200,11 +215,9 @@ export default function ExamScreen() {
         unanswered++;
       } else if (ans === correctAns) {
         correct++;
-        // Add positive marks for the correct answer
         totalPositiveMarks += q.marks;
       } else {
         wrong++;
-        // Add negative marks for the wrong answer (q.neg_marks should be a positive value from the DB)
         totalNegativeMarks += q.neg_marks;
       }
     });
@@ -215,11 +228,9 @@ export default function ExamScreen() {
       unanswered,
       totalPositiveMarks,
       totalNegativeMarks,
-      // Calculate the final score
       finalScore: totalPositiveMarks - totalNegativeMarks,
     };
   };
-  // ********************************************
 
   const submitAnswers = async () => {
     if (isSubmitting) return;
@@ -229,13 +240,13 @@ export default function ExamScreen() {
       router.replace({
         pathname: '/resultScreen',
         params: {
-          // Pass all necessary data, including the results with separate positive/negative scores
           questions: JSON.stringify(questions),
           userAnswers: JSON.stringify(userAnswers),
           results: JSON.stringify(results),
           totalQuestions: questions.length.toString(),
           studentName: studentName ?? '',
           pin: pin,
+          studentRoll: studentRoll ?? '',
         },
       });
     } catch (err: any) {
@@ -274,7 +285,7 @@ export default function ExamScreen() {
   if (questions.length === 0) {
     return (
       <View style={styles.loadingContainer}>
-        <Text style={styles.errorText}>No questions found.</Text>
+        <Text style={styles.errorText}>Please Wait...</Text>
       </View>
     );
   }
@@ -306,6 +317,7 @@ export default function ExamScreen() {
             <View key={q.id} style={[styles.questionCard, isAnswered && styles.answeredCard]}>
               <View style={styles.questionHeader}>
                 <View style={styles.questionMeta}>
+              
                   <Text style={styles.questionNumber}>Question {i + 1}</Text>
                   <Text style={styles.marksText}>
                     Marks: <Text style={styles.positiveMarks}>+{q.marks}</Text> / <Text style={styles.negativeMarks}>-{q.neg_marks}</Text>
@@ -326,9 +338,6 @@ export default function ExamScreen() {
                       disabled={isSubmitting || timeLeft === 0}
                     >
                       <View style={styles.optionContent}>
-                        <View style={[styles.optionCircle, selected && styles.optionCircleSelected]}>
-                          <Text style={[styles.optionLetter, selected && styles.optionLetterSelected]}>{String.fromCharCode(65 + idx)}</Text>
-                        </View>
                         <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{opt}</Text>
                       </View>
                     </TouchableOpacity>
